@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 P = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(P / "coordinate-work/scripts"))
+sys.path.insert(0, str(P / "skills" / "coordinate-work" / "scripts"))
 import access
 import channels
 import feishu_auth as auth

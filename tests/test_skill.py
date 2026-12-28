@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 BASE = Path(__file__).resolve().parents[1]
-S = BASE / "coordinate-work"
+S = BASE / "skills" / "coordinate-work"
 sys.path.insert(0, str(S / "scripts"))
 import access
 import bootstrap

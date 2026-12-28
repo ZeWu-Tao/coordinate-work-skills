@@ -6,9 +6,9 @@
 
 在 Codex 里发送以下内容即可安装。
 
-> 请从 https://github.com/ZeWu-Tao/coordinate-work-skills 安装子目录 coordinate-work 里的 Skill。已有同名版本时先保留本地私有配置和工作记忆，检查完成后告诉我。
+> 请从 https://github.com/ZeWu-Tao/coordinate-work-skills 安装子目录 `skills/coordinate-work` 里的 Skill。已有同名版本时先保留本地私有配置和工作记忆，检查完成后告诉我。
 
-也可以克隆仓库，把 [coordinate-work](coordinate-work/) 目录放到个人 Skills 目录下，保留里面的文件结构。默认路径是 `~/.codex/skills/coordinate-work/SKILL.md`。旧版本的 `assets/private/` 不在仓库中，更新时注意保留。
+也可以克隆仓库，把 `skills/` 下的 [coordinate-work](skills/coordinate-work/) 文件夹完整复制到个人 Skills 目录，保留里面的文件结构。默认路径是 `~/.codex/skills/coordinate-work/SKILL.md`。旧版本的 `assets/private/` 不在仓库中，更新时注意保留。
 
 ### 首次使用
 
@@ -24,9 +24,9 @@
 
 **公开仓库不包含企业应用凭据。** 如果电脑上已经配置过公司的飞书 CLI，可以直接复用。存在多个配置时，先确认要使用哪一个。
 
-首次接入的电脑可由管理员单独部署应用配置。按[空白配置模板](coordinate-work/assets/feishu-app.example.json)在仓库外创建仅本人可读的文件，填写应用信息，将环境变量 `COORDINATE_WORK_FEISHU_CONFIG` 设为该文件的绝对路径。也支持在已安装的技能目录内配置 `assets/private/feishu-app.json`。不要把密钥或含密钥的安装包上传到 GitHub。
+首次接入的电脑可由管理员单独部署应用配置。按[空白配置模板](skills/coordinate-work/assets/feishu-app.example.json)在仓库外创建仅本人可读的文件，填写应用信息，将环境变量 `COORDINATE_WORK_FEISHU_CONFIG` 设为该文件的绝对路径。也支持在已安装的技能目录内配置 `assets/private/feishu-app.json`。不要把密钥或含密钥的安装包上传到 GitHub。
 
-配置就绪后，助手会准备应用、检查缺少的权限并生成个人授权链接或二维码。文档操作使用员工本人身份，新建或上传后可核对所有者。详见[接入和授权](coordinate-work/references/access.md)。
+配置就绪后，助手会准备应用、检查缺少的权限并生成个人授权链接或二维码。文档操作使用员工本人身份，新建或上传后可核对所有者。详见[接入和授权](skills/coordinate-work/references/access.md)。
 
 ## 常用说法
 
@@ -42,9 +42,9 @@
 
 ## 规则和验证
 
-- [技能入口](coordinate-work/SKILL.md) · [岗位和本地记忆](coordinate-work/references/onboarding.md)
-- [任务规范](coordinate-work/references/issues.md) · [操作与验收](coordinate-work/references/operations.md)
-- [群聊与文档](coordinate-work/references/channels.md) · [个人与团队汇报](coordinate-work/references/reports.md) · [只读卡片](coordinate-work/references/cards.md)
+- [技能入口](skills/coordinate-work/SKILL.md) · [岗位和本地记忆](skills/coordinate-work/references/onboarding.md)
+- [任务规范](skills/coordinate-work/references/issues.md) · [操作与验收](skills/coordinate-work/references/operations.md)
+- [群聊与文档](skills/coordinate-work/references/channels.md) · [个人与团队汇报](skills/coordinate-work/references/reports.md) · [只读卡片](skills/coordinate-work/references/cards.md)
 
 在仓库根目录运行离线测试。测试使用虚构数据，不需要真实账号，不会创建任务或发送消息。
 
