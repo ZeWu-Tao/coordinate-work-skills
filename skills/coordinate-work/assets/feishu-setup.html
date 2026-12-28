@@ -22,6 +22,17 @@ button{font:inherit;font-weight:600;padding:10px 18px;border-radius:9px;border:1
 button[type=submit]:first-child{flex:1;min-width:160px;color:light-dark(#fff,#0b1a35);background:var(--accent);border-color:var(--accent)}
 [role=alert]{font-size:14px;color:light-dark(#992d1b,#ffbaa7)}
 [role=alert]:empty{display:none}
+@media(max-width:440px){
+ body{padding:10px;display:block}
+ main{padding:18px;min-width:0;margin:0 auto}
+ h1{font-size:21px;margin-top:12px}
+ input{min-width:0}
+ label{margin-top:12px}
+ footer{gap:8px;margin-top:18px}
+ button{padding-inline:12px}
+ button[type=submit]:first-child{min-width:0}
+}
+@media(max-width:280px){footer{flex-direction:column}}
 </style>
 </head>
 <body>

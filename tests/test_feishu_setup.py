@@ -1,7 +1,10 @@
 """Offline tests for the single-use setup page and profile selection."""
 
+import contextlib
 import http.client
 import io
+import json
+import os
 import sys
 import threading
 import unittest
@@ -95,6 +98,69 @@ class LocalPageTests(unittest.TestCase):
         self.assertEqual(self.request("POST", form=dict(self.fields(), action="cancel"))[0], 200)
         self.assertTrue(self.server.done.wait(1))
         self.assertIsNone(self.server.result)
+
+    def test_codex_panel_payload_and_load_receipt(self):
+        self.server.panel = True
+        events = io.StringIO()
+        with contextlib.redirect_stdout(events):
+            self.server.announce()
+            payload = json.loads(events.getvalue())
+            self.assertEqual(payload["event"], "feishu_form_ready")
+            self.assertEqual(
+                payload["open_in_codex"],
+                {"placement": "right", "target": {"type": "browser", "url": self.server.url}},
+            )
+            self.assertNotIn(self.server.nonce, events.getvalue())
+            self.assertEqual(self.request(path="/favicon.ico")[0], 404)
+            self.assertFalse(self.server.loaded)
+            self.assertEqual(self.request()[0], 200)
+            self.assertEqual(self.request()[0], 200)
+            self.assertEqual(self.request("POST", form=self.fields())[0], 200)
+            self.assertTrue(self.server.done.wait(1))
+        lines = [json.loads(line) for line in events.getvalue().splitlines()]
+        self.assertEqual(lines[1:], [{"event": "feishu_form_loaded"}])
+        self.assertNotIn(DUMMY, events.getvalue())
+
+    def test_manual_link_is_still_compatible(self):
+        events = io.StringIO()
+        with contextlib.redirect_stdout(events):
+            self.server.announce()
+            self.assertEqual(self.request()[0], 200)
+        msg = json.loads(events.getvalue())
+        self.assertEqual(msg["本机填写页"], self.server.url)
+        self.assertNotIn("open_in_codex", msg)
+
+
+class PanelModeTests(unittest.TestCase):
+    def test_cli_selects_codex_or_requested_fallback(self):
+        for env, flags, mode in [
+            ("here", [], "codex"),
+            ("", ["--codex-panel"], "codex"),
+            ("here", ["--no-open"], "link"),
+            ("here", ["--browser"], "browser"),
+            ("here", ["--terminal"], "terminal"),
+            ("", [], "browser"),
+        ]:
+            with (
+                self.subTest(env=env, flags=flags),
+                patch.dict(os.environ, {"CODEX_THREAD_ID": env}),
+                patch.object(auth, "choose", side_effect=RuntimeError("stop")) as pick,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "stop"):
+                    auth.main([*flags, "--edit"], setup=True)
+                pick.assert_called_once_with("", True, mode, False)
+
+    def test_codex_panel_never_opens_external_browser(self):
+        for mode in ("codex", "link", "browser"):
+            with (
+                self.subTest(mode=mode),
+                patch.object(setup, "TIMEOUT", 0.01),
+                patch.object(sys, "stdout", io.StringIO()),
+                patch.object(setup.webbrowser, "open_new_tab") as external,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "超时"):
+                    setup.collect(mode)
+                self.assertEqual(external.call_count, int(mode == "browser"))
 
 
 class EntryTests(unittest.TestCase):

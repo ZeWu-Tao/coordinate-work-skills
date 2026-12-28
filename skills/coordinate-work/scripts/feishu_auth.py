@@ -228,14 +228,38 @@ def main(argv=None, *, setup=False):
     pick.add_argument("--enter-app", action="store_true", help="已有其他应用时，另外填写公司应用")
     entry = p.add_mutually_exclusive_group()
     entry.add_argument(
-        "--no-open", action="store_true", help="只打印本机填写页链接，不自动打开浏览器"
+        "--codex-panel",
+        dest="entry",
+        action="store_const",
+        const="codex",
+        help="让 Agent 在当前 Codex 会话右侧打开本机填写页",
     )
-    entry.add_argument("--terminal", action="store_true", help="只在员工亲自操作的本地交互终端输入")
+    entry.add_argument(
+        "--browser",
+        dest="entry",
+        action="store_const",
+        const="browser",
+        help="无 Codex 面板能力时自动打开系统浏览器",
+    )
+    entry.add_argument(
+        "--no-open",
+        dest="entry",
+        action="store_const",
+        const="link",
+        help="只打印本机填写页链接，供明确指定手动打开时使用",
+    )
+    entry.add_argument(
+        "--terminal",
+        dest="entry",
+        action="store_const",
+        const="terminal",
+        help="只在员工亲自操作的本地交互终端输入",
+    )
+    p.set_defaults(entry="codex" if os.getenv("CODEX_THREAD_ID") else "browser")
     p.add_argument("--edit", action="store_true", help="同时准备新建、编辑文档和上传等常用写权限")
     p.add_argument("--qr", type=Path, help="额外生成一次性登录二维码，使用相对路径")
     a = p.parse_args(argv)
-    method = "terminal" if a.terminal else "link" if a.no_open else "browser"
-    profile, added = choose(a.profile, a.action != "status", method, a.enter_app)
+    profile, added = choose(a.profile, a.action != "status", a.entry, a.enter_app)
     id_state = execute(cli("lark-cli", profile) + ["auth", "status", "--json"])
     check_app(id_state)
     user = id_state.get("identities", {}).get("user") or {}

@@ -32,7 +32,9 @@ class LocalForm(ThreadingHTTPServer):
 
     allow_reuse_address = False
 
-    def __init__(self):
+    def __init__(self, *, panel=False):
+        self.panel = panel
+        self.loaded = False
         self.template = FORM.read_text(encoding="utf-8")
         self.route = "/" + secrets.token_urlsafe(24)
         self.nonce = secrets.token_urlsafe(32)
@@ -43,6 +45,32 @@ class LocalForm(ThreadingHTTPServer):
         self.host = "127.0.0.1:" + str(self.server_port)
         self.origin = "http://" + self.host
         self.url = self.origin + self.route
+
+    def announce(self):
+        if self.panel:
+            event = {
+                "event": "feishu_form_ready",
+                "open_in_codex": {
+                    "placement": "right",
+                    "target": {"type": "browser", "url": self.url},
+                },
+                "有效秒数": TIMEOUT,
+                "提示": "Agent 现在调用 open_in_codex 打开当前会话右侧填写页。不要只把链接发给用户。",
+            }
+        else:
+            event = {
+                "本机填写页": self.url,
+                "有效秒数": TIMEOUT,
+                "提示": "只在本人电脑打开，填好后自动继续。不要在聊天里发送凭据。",
+            }
+        print(json.dumps(event, ensure_ascii=False), flush=True)
+
+    def form_loaded(self):
+        if self.panel:
+            with self.lock:
+                if not self.loaded and not self.done.is_set():
+                    self.loaded = True
+                    print(json.dumps({"event": "feishu_form_loaded"}), flush=True)
 
     def handle_error(self, request, client_address):
         # Never print request headers, bodies or tracebacks containing user input.
@@ -92,6 +120,7 @@ class FormHandler(BaseHTTPRequestHandler):
         if not self.ok():
             return self.respond(404, "链接已失效，请回到助手重新开始。")
         self.respond(200, "", True)
+        self.server.form_loaded()
 
     def do_POST(self):
         if (
@@ -125,7 +154,7 @@ class FormHandler(BaseHTTPRequestHandler):
                     200,
                     "已取消，可以关闭此页。"
                     if cancel
-                    else "已收到。请关闭此页，回到助手对话查看飞书配置结果和个人授权链接。",
+                    else "已收到。请回到助手对话，继续完成飞书个人授权。",
                 )
             finally:
                 self.server.done.set()
@@ -152,7 +181,7 @@ def collect(mode="browser"):
             raise ValueError("应用凭据格式不正确，请在本机重新填写。")
         return pair
     try:
-        server = LocalForm()
+        server = LocalForm(panel=mode == "codex")
     except OSError:
         raise RuntimeError("本机填写页启动失败，请检查本地端口或使用本人终端模式。") from None
     with server:
@@ -161,17 +190,7 @@ def collect(mode="browser"):
         )
         worker.start()
         try:
-            print(
-                json.dumps(
-                    {
-                        "本机填写页": server.url,
-                        "有效秒数": TIMEOUT,
-                        "提示": "只在本人电脑打开，填好后自动继续。不要在聊天里发送凭据。",
-                    },
-                    ensure_ascii=False,
-                ),
-                flush=True,
-            )
+            server.announce()
             if mode == "browser":
                 try:
                     webbrowser.open_new_tab(server.url)
