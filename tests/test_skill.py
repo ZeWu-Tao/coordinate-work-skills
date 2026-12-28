@@ -23,6 +23,7 @@ import handoff
 import local
 import memory as m
 import multica as mu
+import progress
 import render_card
 import review_body
 
@@ -248,7 +249,9 @@ class Fake:
             if text.startswith("issue subscriber list"):
                 return result(self.subscribers)
             if text.startswith("issue comment list"):
-                return result(self.comments)
+                return result(
+                    [c for c in self.comments if c["issue_id"] == "i" + args[3].split("-")[-1]]
+                )
             if text.startswith("issue subscriber add"):
                 self.writes.append(("watch", v("--user-id")))
                 self.subscribers.append(
@@ -257,7 +260,14 @@ class Fake:
                 return result({"ok": True})
             if text.startswith("issue comment add"):
                 self.writes.append(("comment", v("--idempotency-key")))
-                self.comments.append(dict(author_id="u1", content=v("--content"), issue_id="i1"))
+                self.comments.append(
+                    dict(
+                        id="note-" + str(len(self.comments) + 1),
+                        author_id="u1",
+                        content=kw.get("input") if "--content-stdin" in args else v("--content"),
+                        issue_id="i" + args[3].split("-")[-1],
+                    )
+                )
                 if self.timeout:
                     raise subprocess.TimeoutExpired("cmd", 30)
                 return result({"ok": True})
@@ -680,6 +690,119 @@ class Tests(unittest.TestCase):
             "https://example.org/a#token=1",
         ):
             self.assertRaises(ValueError, render_card.fragment, {"text": "x", "url": url})
+
+    def post_progress(self, day, text, *args, key="LAB-1"):
+        buffer = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["progress.py", key, "--day", day, *args]),
+            patch.object(sys, "stdin", io.StringIO(text)),
+            contextlib.redirect_stdout(buffer),
+        ):
+            progress.main()
+        return json.loads(buffer.getvalue())
+
+    def test_yesterday_progress_comment_only(self):
+        self.init()
+        before = json.dumps(self.fake.issues)
+        with patch.object(local, "now", return_value=dt.datetime(2026, 12, 28, 9)):
+            receipt = self.post_progress("昨天", "导出接口开发完成，等待联调。", "--apply")
+        self.assertEqual(
+            self.fake.comments[0]["content"], "2026-12-27\n导出接口开发完成，等待联调。"
+        )
+        self.assertTrue(receipt["正文未变"])
+        self.assertEqual(receipt["评论编号"], "note-1")
+        self.assertEqual(before, json.dumps(self.fake.issues))
+        self.assertEqual([e[0] for e in self.fake.writes], ["comment"])
+        for cmd in self.fake.calls:
+            self.assertNotIn("update", cmd)
+            self.assertNotIn("edit-description", cmd)
+            self.assertNotIn("导出接口开发完成", str(cmd))
+
+    def test_preview_and_calendar_boundaries(self):
+        self.init()
+        with patch.object(local, "now", return_value=dt.datetime(2027, 1, 1, 0, 2)):
+            receipt = self.post_progress("昨天", "完成测试。", "--time", "17:35")
+            self.assertEqual(receipt["评论"], "2026-12-31 17:35\n完成测试。")
+            self.assertEqual(progress.work_date("前天").isoformat(), "2026-12-30")
+        with patch.object(local, "now", return_value=dt.datetime(2024, 3, 1, 17)):
+            self.assertEqual(progress.work_date("昨天").isoformat(), "2024-02-29")
+        self.assertFalse(self.fake.writes)
+
+    def test_separate_dates_and_targets(self):
+        self.init()
+        with patch.object(local, "now", return_value=dt.datetime(2026, 12, 28, 10)):
+            self.post_progress("昨天", "完成接口开发。", "--apply")
+            self.post_progress("今天", "测试环境联调通过。", "--apply")
+            self.post_progress("2026-12-25", "校验筛选项。", "--apply", key="LAB-2")
+        self.assertEqual(
+            [(c["issue_id"], c["content"].splitlines()[0]) for c in self.fake.comments],
+            [("i1", "2026-12-27"), ("i1", "2026-12-28"), ("i2", "2026-12-25")],
+        )
+        self.assertEqual(len({e[1] for e in self.fake.writes}), 3)
+
+    def test_progress_readback_after_timeout_and_duplicate(self):
+        self.init()
+        self.fake.timeout = True
+        self.assertEqual(
+            self.post_progress("今天", "完成权限校验。", "--apply")["结果"], "已追加并核验"
+        )
+        self.assertIn("已存在", self.post_progress("今天", "完成权限校验。", "--apply")["结果"])
+        self.assertEqual(len(self.fake.writes), 1)
+        self.assertEqual(len(self.fake.comments), 1)
+        self.assertNotIn("mention://", self.fake.comments[0]["content"])
+
+    def test_missing_comment_never_falls_back_to_body(self):
+        self.init()
+        with patch.object(progress, "execute", side_effect=RuntimeError("拒绝写入评论")) as add:
+            with self.assertRaisesRegex(RuntimeError, "未查到"):
+                self.post_progress("今天", "验证通过。", "--apply")
+            add.assert_called_once()
+            self.assertIn("comment", add.call_args.args[0])
+            self.assertNotIn("update", add.call_args.args[0])
+        self.assertFalse(self.fake.writes)
+
+    def test_parallel_description_edit_detected_without_rollback(self):
+        self.init()
+        real = progress.execute
+
+        def concurrent(cmd, **kw):
+            res = real(cmd, **kw)
+            self.fake.issues[0]["description"] = "第三方新增的原始需求"
+            self.fake.issues[0]["description_revision"] += 1
+            return res
+
+        with patch.object(progress, "execute", side_effect=concurrent):
+            with self.assertRaisesRegex(RuntimeError, "正文版本有变化"):
+                self.post_progress("今天", "部署成功。", "--apply")
+        self.assertEqual(self.fake.issues[0]["description"], "第三方新增的原始需求")
+        self.assertEqual(len(self.fake.writes), 1)
+
+    def test_progress_input_validation(self):
+        self.init()
+        with patch.object(local, "now", return_value=dt.datetime(2026, 12, 28, 9)):
+            for day, note in [
+                ("2027-01-01", "未来计划"),
+                ("最近", "不清楚日期"),
+                ("今天", ""),
+                ("今天", "密码=placeholder"),
+                ("今天", "2026-12-25\n旧日期"),
+            ]:
+                self.assertRaises(ValueError, self.post_progress, day, note, "--apply")
+            self.assertRaises(
+                ValueError, self.post_progress, "今天", "测试", "--time", "25:70", "--apply"
+            )
+        self.assertFalse(self.fake.writes)
+
+    def test_progress_wrong_target(self):
+        self.init()
+        self.fake.issues[0]["workspace_id"] = "other"
+        self.assertRaises(ValueError, self.post_progress, "今天", "已验证", "--apply")
+        self.assertFalse(self.fake.writes)
+
+    def test_body_lint_detects_progress_and_allows_requirements(self):
+        for text in ("目前进度 60%", "接口已合并", "昨天完成了导出", "自测通过", "工作日志"):
+            self.assertTrue(any("禁止把进度" in x["review"] for x in review_body.review(text)))
+        self.assertFalse(review_body.review("允许用户按状态筛选订单。"))
 
     def test_review(self):
         self.assertFalse(review_body.review("只允许管理员导出近 30 天的订单。", "导出筛选后的订单"))

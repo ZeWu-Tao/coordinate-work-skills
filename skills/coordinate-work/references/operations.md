@@ -61,7 +61,7 @@ python3 -B "$S/scripts/handoff.py" "$KEY" --watch "$FRONT" --watch "$BACK" --wat
 
 先检查预览里的人员与内容。用户已明确要求这些动作时在同一命令末尾加 `--apply` 执行，已经确认过的不再追问。未授权则只展示草稿。助手直接代建的部分不得再次请人拆。脚本按用户 ID 检查订阅、合并多端提及、核对原单、使用同一幂等键并回读。已有相关评论时先排除重复。部分成功或中断时重新查订阅和评论，仅补尚缺项。评论中正确链接格式为 `[@姓名](mention://member/真实用户ID)`。纯文字 @、订阅、读到消息和建好子任务不能互相替代。
 
-**改现有任务。** 每行仅针对一个独立示例。仅改属性不带描述。正文变更用最新 `description_revision`，不能拿 `revision` 代替。发生冲突就重读并合并，不强刷版本号。不要用更新任务的操作意外启动智能体。
+**改现有任务。** 每行仅针对一个独立示例。仅改属性不带描述。仅当稳定需求发生变化或用户明确纠正原文时才可修改正文。记录工作进度禁止使用下方正文更新命令。需求变更用最新 `description_revision`，不能拿 `revision` 代替。发生冲突就重读并合并，不强刷版本号。不要用更新任务的操作意外启动智能体。
 
 ```bash
 "${mc[@]}" issue update "$KEY" --assignee-id "$U" --project "$J" --no-start --output json
@@ -75,13 +75,13 @@ python3 -B "$S/scripts/handoff.py" "$KEY" --watch "$FRONT" --watch "$BACK" --wat
 
 前置真实阻塞整单时一并调整状态，等待未来步骤时可只设关系。最后一行只适用明确取消截止日。不要批量改掉子单时间或父单目标。
 
-**进度。** 只记有依据的新事实。例如“12 月 28 日｜导出接口已合并，测试环境可以按状态导出。大文件下载还没验证。”以实际日期、环境和可核实证据为准。需要 @ 时先解析平台真实成员。每条独立评论生成唯一 `NONCE`，核查重试沿用原键。
+**记录或补记进度。** 必须走[进度记录流程](progress.md)。只允许向匹配的原任务追加评论，首行写工作发生日。评论失败时保留草稿，绝不改写任务正文。
 
-```bash
-"${mc[@]}" issue comment list "$KEY" --full --output json
-"${mc[@]}" issue comment add "$KEY" --content-file "$NOTE" --idempotency-key "$NONCE" --output json
-"${mc[@]}" issue subscriber list "$KEY" --output json
+```sh
+python3 -B "$S/scripts/progress.py" "$KEY" --day "$DAY" --file "$NOTE"
 ```
+
+有明确记录意图、工作日期和对应原单已核实且无重复时，加 `--apply` 执行。同步多天或多项任务时逐单逐日处理。核实订阅时单独使用 `issue subscriber list`。
 
 ## 回读才算完成
 

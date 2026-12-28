@@ -115,14 +115,15 @@ def help_text(cmd):
     return result.stdout + "\n" + result.stderr
 
 
-def execute(cmd, raw=False, timeout=40):
+def execute(cmd, raw=False, timeout=40, *, input_text=None):
     try:
         r = subprocess.run(
             cmd,
             text=True,
             capture_output=True,
             timeout=timeout,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if input_text is None else None,
+            input=input_text,
             check=False,
             env=tool_env(),
             encoding="utf-8",
