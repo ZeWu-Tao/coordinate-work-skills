@@ -6,7 +6,7 @@
 
 ```sh
 python3 -B "$S/scripts/multica.py" projects
-python3 -B "$S/scripts/multica.py" tasks --who me
+python3 -B "$S/scripts/multica.py" tasks --who me --json
 python3 -B "$S/scripts/multica.py" scan --index 订单导出 导出明细 筛选结果
 python3 -B "$S/scripts/multica.py" detail "$KEY"
 python3 -B "$S/scripts/multica.py" relations "$KEY" "$PARENT" "$UPSTREAM"

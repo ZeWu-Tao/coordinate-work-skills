@@ -584,6 +584,8 @@ def card_data(report):
         )
     count = sum(g["count"] for g in report["members"])
     label = "全部指派任务" if report["include_closed"] else "未结束任务"
+    if len(report["members"]) == 1 and not warnings:
+        label = report["members"][0]["name"] + " · " + label
     if report.get("project_filter"):
         label = report["project_filter"] + " · " + label
     if not rows:
@@ -633,7 +635,10 @@ def main():
         help="仅选择指定日期的组员，任务状态仍为实时查询",
     )
     t.add_argument("--include-closed", action="store_true")
-    t.add_argument("--card", help="同步生成只读卡片的绝对路径")
+    target = t.add_mutually_exclusive_group()
+    target.add_argument("--card", help="指定只读卡片文件，省略时自动生成，始终使用固定模板")
+    target.add_argument("--card-dir", help="为本次会话指定卡片目录，自动生成新文件名")
+    t.add_argument("--json", action="store_true", help="用于分析或筛选的原始数据，仍生成卡片和引用")
     s = sub.add_parser("scan")
     s.add_argument("terms", nargs="+")
     s.add_argument("--index", action="store_true")
@@ -654,10 +659,16 @@ def main():
     w = Workspace()
     if o.cmd == "tasks":
         result = summarize(o.who, w, o.include_closed, o.roster_date, o.exclude, o.project)
-        if o.card:
-            from render_card import save
+        import render_card
 
-            result["card"] = save(card_data(result), o.card)
+        card = card_data(result)
+        path = render_card.save(card, o.card, directory=o.card_dir)
+        if not o.json:
+            print(card.get("badge") or card["title"])
+            render_card.show(path)
+            return
+        result["card"] = path
+        result["visualize"] = render_card.reference(path)
     elif o.cmd == "check-wait":
         result = w.check_wait(o.waiting, o.upstream)
     elif o.cmd == "scan":

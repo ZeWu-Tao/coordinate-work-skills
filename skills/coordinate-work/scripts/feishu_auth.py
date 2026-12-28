@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import local
 from bootstrap import tool_env
+from feishu_setup import collect, valid_pair
 from local import cli, execute, output, run
 
 CONFIG = local.ROOT / "assets" / "private" / "feishu-app.json"
@@ -27,9 +28,7 @@ def credentials():
         if not external and not source.exists():
             return None, None
         c = json.loads(source.read_text(encoding="utf-8-sig"))
-        if not re.fullmatch(r"cli_[A-Za-z0-9_-]+", c["APP_ID"]) or not re.fullmatch(
-            r"[!-~]{16,256}", c["APP_SECRET"]
-        ):
+        if not valid_pair(c["APP_ID"], c["APP_SECRET"]):
             raise ValueError
         return c["APP_ID"], c["APP_SECRET"]
     except (OSError, KeyError, ValueError, TypeError):
@@ -55,9 +54,16 @@ def profiles():
     return data
 
 
-def choose(requested="", create=False):
+def choose(requested="", create=False, entry=None, enter_app=False):
     app, secret = credentials()
     rows = profiles()
+    existing = [p for p in rows if p.get("appId") and p.get("brand", "feishu") == "feishu"]
+    if create and entry and not requested and (enter_app or (not app and not existing)):
+        entered, secret = collect(entry)
+        if app and app != entered:
+            raise RuntimeError("填写的应用与公司预置应用不符，未更换应用。")
+        app = entered
+        rows = profiles()
     matches = [
         p
         for p in rows
@@ -76,9 +82,7 @@ def choose(requested="", create=False):
         cli("lark-cli", name)
         return name, False
     if not app or not secret:
-        raise RuntimeError(
-            "未找到可用的飞书配置。请先使用公司已有的 CLI 配置，或由管理员按说明单独部署应用凭据。"
-        )
+        raise RuntimeError("没有找到飞书配置，请由助手运行 feishu_setup.py 打开本机填写页。")
     if not create:
         raise RuntimeError("尚未接入公司应用，请先执行 feishu_auth.py prepare。")
     occupied = {p["name"] for p in rows}
@@ -211,16 +215,27 @@ def grant(profile, scopes, qr=None):
                 proc.kill()
 
 
-def main():
+def main(argv=None, *, setup=False):
     import access
 
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["prepare", "login", "status"])
-    p.add_argument("--profile", default="")
+    if setup:
+        p.set_defaults(action="login")
+    else:
+        p.add_argument("action", choices=["prepare", "login", "status"])
+    pick = p.add_mutually_exclusive_group()
+    pick.add_argument("--profile", default="", help="已确认的本机配置名称")
+    pick.add_argument("--enter-app", action="store_true", help="已有其他应用时，另外填写公司应用")
+    entry = p.add_mutually_exclusive_group()
+    entry.add_argument(
+        "--no-open", action="store_true", help="只打印本机填写页链接，不自动打开浏览器"
+    )
+    entry.add_argument("--terminal", action="store_true", help="只在员工亲自操作的本地交互终端输入")
     p.add_argument("--edit", action="store_true", help="同时准备新建、编辑文档和上传等常用写权限")
     p.add_argument("--qr", type=Path, help="额外生成一次性登录二维码，使用相对路径")
-    a = p.parse_args()
-    profile, added = choose(a.profile, a.action != "status")
+    a = p.parse_args(argv)
+    method = "terminal" if a.terminal else "link" if a.no_open else "browser"
+    profile, added = choose(a.profile, a.action != "status", method, a.enter_app)
     id_state = execute(cli("lark-cli", profile) + ["auth", "status", "--json"])
     check_app(id_state)
     user = id_state.get("identities", {}).get("user") or {}
@@ -233,7 +248,12 @@ def main():
                 raise RuntimeError(
                     "已有登录，但未通过在线验证，请检查网络、身份和企业策略。"
                 ) from None
-    plan = access.plan(profile, granted, a.edit)
+    try:
+        plan = access.plan(profile, granted, a.edit)
+    except RuntimeError:
+        raise RuntimeError(
+            "已找到本机配置，但无法读取飞书权限。请核查企业应用、密钥和网络，不要重置其他账号。"
+        ) from None
     missing = plan["可合并申请"]
     output(
         {

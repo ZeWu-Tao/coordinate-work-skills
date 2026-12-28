@@ -291,7 +291,7 @@ class Tests(unittest.TestCase):
     def setUp(self):
         self.previous = Path.cwd()
         self.fs = tempfile.TemporaryDirectory()
-        self.root = Path(self.fs.name)
+        self.root = Path(self.fs.name).resolve()
         os.chdir(self.root)
         self.app_mock = patch.object(
             feishu_auth, "credentials", return_value=("cli_public", "fake-secret-unittest-only")
@@ -538,6 +538,104 @@ class Tests(unittest.TestCase):
         )
         self.assertEqual(r["view"], "v")
         self.assertEqual(r["record_count"], 1)
+
+    def run_task_command(self, *args):
+        buf = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["multica.py", "tasks", *args]),
+            contextlib.redirect_stdout(buf),
+        ):
+            mu.main()
+        return buf.getvalue().strip()
+
+    def rendered(self, *args):
+        response = self.run_task_command(*args)
+        line = response.splitlines()[-1]
+        self.assertTrue(line.startswith("\ue200visualize\ue202"))
+        self.assertTrue(line.endswith("\ue201"))
+        path = Path(json.loads(line.split("\ue202")[1][:-1])["path"])
+        self.assertTrue(path.is_absolute())
+        self.assertTrue(path.is_file())
+        self.assertNotIn("members", response)
+        self.assertNotIn("|", response)
+        data = path.read_text(encoding="utf-8")
+        self.assertIn('class="viz-dotted-background"', data)
+        self.assertNotIn("<table", data)
+        return path, data
+
+    def test_named_tasks_always_render_approved_card(self):
+        self.init()
+        first, data = self.rendered("--who", "安")
+        self.assertIn("安 · 未结束任务", data)
+        self.assertIn("LAB-2", data)
+        self.assertIn("等待 LAB-1", data)
+        self.assertNotIn("LAB-3", data)
+        second, _ = self.rendered("--who", "安")
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_relative_to(self.root))
+        self.assertEqual(self.fake.writes, [])
+
+    def test_empty_and_ambiguous_are_cards(self):
+        self.init()
+        _, ambiguous = self.rendered("--who", "夏")
+        self.assertIn("账号待核实", ambiguous)
+        self.assertNotIn("本次范围内未查到", ambiguous)
+        _, empty = self.rendered("--who", "林", "--project", "订单")
+        self.assertIn("未查到直接指派", empty)
+        self.assertNotIn("LAB-4", empty)
+
+    def test_card_destination_me_team_and_custom_style(self):
+        self.init()
+        m.apply(
+            "update",
+            {"卡片": {"分组": "按项目", "强调色": "紫", "密度": "紧凑", "字段": "优先级、前置"}},
+        )
+        path, data = self.rendered("--who", "me", "--card-dir", str(self.root / "display"))
+        self.assertEqual(path.parent, self.root / "display")
+        self.assertIn("负责人 周", data)
+        self.assertIn('data-density="compact"', data)
+        self.assertIn('data-accent="purple"', data)
+        self.assertNotIn("创建人 ", data)
+        target = self.root / "my-group.html"
+        chosen, team = self.rendered(
+            "--who", "team", "--roster-date", "2027-01-13", "--card", str(target)
+        )
+        self.assertEqual(chosen, target)
+        for key in ("LAB-1", "LAB-2", "LAB-3"):
+            self.assertIn(key, team)
+        self.assertEqual(self.fake.writes, [])
+
+    def test_json_analysis_still_provides_a_card(self):
+        self.init()
+        data = json.loads(self.run_task_command("--who", "安", "林", "--json"))
+        self.assertEqual(len(data["members"]), 2)
+        self.assertEqual(data["visualize"], render_card.reference(data["card"]))
+        self.assertIn("LAB-3", Path(data["card"]).read_text(encoding="utf8"))
+
+    def test_custom_card_cli_emits_a_reference(self):
+        self.init()
+        buf = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["render_card.py", str(S / "assets/examples/tasks.json")]),
+            contextlib.redirect_stdout(buf),
+        ):
+            render_card.main()
+        reference = buf.getvalue().splitlines()[-1]
+        path = Path(json.loads(reference.split("\ue202")[1][:-1])["path"])
+        self.assertIn("DEMO-22", path.read_text(encoding="utf8"))
+
+    def test_upgrade_preserves_custom_card_preferences(self):
+        self.init()
+        m.apply(
+            "update", {"卡片": {"分组": "不分组", "强调色": "青", "自定义": "先展示需要协调的事项"}}
+        )
+        prefs = m.file("卡片").read_bytes()
+        index = self.root / "AGENTS.md"
+        index.write_text("原有项目规则\n" + m.START + "\n旧版索引\n" + m.END, encoding="utf8")
+        m.apply("sync", {})
+        self.assertIn("multica.py tasks", index.read_text(encoding="utf8"))
+        self.assertTrue(index.read_text(encoding="utf8").startswith("原有项目规则"))
+        self.assertEqual(prefs, m.file("卡片").read_bytes())
 
     def test_card_prefs(self):
         self.init()

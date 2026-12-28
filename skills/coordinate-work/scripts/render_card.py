@@ -142,31 +142,62 @@ def render(payload):
     return re.sub(r"@@([A-Z]+)@@", lambda m: params[m[1]], template)
 
 
-def save(payload, path):
-    dest = Path(path).resolve()
+def destination(path=None, directory=None):
+    if path:
+        return Path(path).resolve()
+    if directory:
+        base = Path(directory).resolve()
+    else:
+        w = memory.workspace()
+        base = (w / "work" / "coordinate-work-cards").resolve()
+        if w not in base.parents:
+            raise ValueError("默认卡片目录指向工作空间外，请指定本次对话可视化目录。")
+    return base / ("tasks-" + uuid4().hex[:16] + ".html")
+
+
+def save(payload, path=None, *, directory=None):
+    dest = destination(path, directory)
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*\.html", dest.name) or ROOT in dest.parents:
         raise ValueError("卡片请写到技能目录外的新文件，使用小写英文和连字符命名。")
     content = render(payload)
     if len(content.encode("utf-8")) > 990000:
         raise ValueError("请分组或精简卡片。")
-    dest.parent.mkdir(exist_ok=True, parents=True)
+    dest.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
     with dest.open("x", encoding="utf-8") as f:
         dest.chmod(0o600)
         f.write(content)
+    if dest.read_text(encoding="utf-8") != content:
+        raise RuntimeError("卡片回读失败，请换用新的本地文件路径。")
     return str(dest)
+
+
+def reference(path):
+    # The host requires a single unquoted line, not a Markdown table or HTML source.
+    target = Path(path).resolve(strict=True)
+    if not target.is_file() or target.suffix != ".html":
+        raise ValueError("没有找到对应的任务卡。")
+    payload = json.dumps({"path": str(target)}, ensure_ascii=False, separators=(",", ":"))
+    return "\ue200visualize\ue202" + payload + "\ue201"
+
+
+def show(path):
+    print("在回复中将下一行单独展示为只读卡片。保留模板，不要改写成 Markdown 表格。")
+    print(reference(path))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", help="JSON 文件，或 - 读标准输入")
-    parser.add_argument("output", help="当前会话中尚不存在的 .html 文件")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("output", nargs="?", help="当前会话中尚不存在的 .html 文件")
+    target.add_argument("--card-dir", help="当前会话的可视化目录，自动生成新文件名")
     a = parser.parse_args()
     data = (
         json.load(sys.stdin)
         if a.input == "-"
         else json.loads(Path(a.input).read_text(encoding="utf-8"))
     )
-    print(save(data, a.output))
+    show(save(data, a.output, directory=a.card_dir))
 
 
 if __name__ == "__main__":

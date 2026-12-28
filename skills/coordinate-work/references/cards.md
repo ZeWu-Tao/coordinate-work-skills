@@ -1,15 +1,21 @@
 # 在对话中显示只读卡片
 
-按本人 `卡片.md` 调整样式。保留原始[布局](../assets/card.html)，不为每次查询重做页面。实际卡片需用核实的数据，下面的样例不来自任何员工。
+**展示任务列表时始终使用[原始模板](../assets/card.html)。** 这适用于本人、点名同事、多个人、全组、项目、单条、空结果和部分结果。只允许调整卡片内的样式和显示信息。禁止重排成 Markdown 表格。预览、查询、生成卡片都不会写回平台。
 
 ## 直接显示任务列表
 
-`CARD` 为当前对话专用可视化目录下尚不存在的绝对路径，文件名只用小写英文、数字和连字符，后缀 `.html`。没有专用目录时用本次私有的 `work/`。不能覆盖旧卡片。脚本从当前工作目录读 `.coordinate-work/卡片.md`，展示内容不写回平台。
+先在员工本人工作目录运行。普通查询脚本会使用 `.coordinate-work/卡片.md`。以下命令按目标选择一条。
 
 ```sh
-python3 -B "$S/scripts/multica.py" tasks --who me --card "$CARD"
-python3 -B "$S/scripts/multica.py" tasks --who team --card "$ANOTHER_CARD"
+python3 -B "$S/scripts/multica.py" tasks --who "$PERSON"
+python3 -B "$S/scripts/multica.py" tasks --who me
+python3 -B "$S/scripts/multica.py" tasks --who "$PERSON1" "$PERSON2"
+python3 -B "$S/scripts/multica.py" tasks --who team
 ```
+
+- 有本次会话可视化目录时加 `--card-dir "$VIZ"`，脚本自动起新文件名。没有专用目录时默认写入当前私有工作目录的 `work/coordinate-work-cards/`。需要指定文件时用 `--card "$CARD"`，文件名只用小写英文、数字和连字符，后缀 `.html`。路径选项仅控制保存位置，省略路径也必定渲染。
+- 例如“查看小林的情况”，只用核实后的实际名字查单。输出有统计、展示提示和单独一行可视化引用。在回复里只放简短结论和最后一行原始引用，无须再请求确认显示。遇到重名时展示待核实的卡并询问具体人选。
+- 仅作内部核实、查进展、重新分组或合并数据时可加 `--json`。结果保留原始明细、`card` 路径和 `visualize` 引用。按返回值解析 JSON 后使用未转义的引用。若筛选后范围变了，要按最后结果重新渲染。不要展示初筛卡。
 
 跨项目支援和自定义范围先按[人员范围](reports.md)筛选再组装卡片，不能直接展示未筛选的团队清单。
 
@@ -43,4 +49,4 @@ python3 -B "$S/scripts/render_card.py" "$T/payload.json" "$CARD"
 visualize{"path":"<实际生成的绝对路径>"}
 ```
 
-通常给一句结论和一张卡即可。不支持时用带原单链接的简明表格或静态预览。若用户明确要求一句话、三句话或纯文本，按当次要求。
+通常给一句结论和一张卡。先检查引用路径、卡片存在、关键字段和最终筛选范围。不要只贴 JSON 或路径，不要把引用放进代码块。真实不支持内联的客户端，先渲染同一 HTML 的静态预览并展示，无法预览时提供该卡片的本地链接。说明客户端限制，不用 Markdown 表格替代。用户仅要求一句话、三句口播等独立文稿时单独交付文稿。
