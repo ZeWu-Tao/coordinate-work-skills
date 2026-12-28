@@ -1,0 +1,20 @@
+# Private application settings, employee workspace and authorization artifacts
+**/assets/private/
+feishu-app.json
+.coordinate-work/
+work-init.*/
+work-init/
+binding.json
+answers.json
+feishu-login*.png
+.env
+.env.*
+*.zip
+
+# Local development
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
