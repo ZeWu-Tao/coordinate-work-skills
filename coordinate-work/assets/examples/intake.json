@@ -1,0 +1,40 @@
+{
+  "kind": "群聊",
+  "title": "示例 · 项目群新需求",
+  "tone": "amber",
+  "badge": "范围待确认",
+  "rows": [
+    {
+      "label": "已确认",
+      "color": "green",
+      "text": "产品提出了订单导出需求。",
+      "meta": [
+        "项目群 · 周一 16:35"
+      ]
+    },
+    {
+      "label": "需求线索",
+      "color": "blue",
+      "text": "验收清单要求导出结果与页面筛选一致。",
+      "meta": [
+        "责任人字段为空"
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "title": "项目节点",
+      "text": "月底演示",
+      "highlight": false
+    },
+    {
+      "title": "个人截止日",
+      "text": "尚未确认",
+      "highlight": true
+    }
+  ],
+  "note": {
+    "label": "先确认",
+    "text": "各端分别由谁负责，首版何时验收？"
+  }
+}

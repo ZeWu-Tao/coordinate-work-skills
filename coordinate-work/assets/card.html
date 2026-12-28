@@ -1,0 +1,84 @@
+<div id="@@ID@@" lang="zh-CN" class="viz-dotted-background">
+  <article data-density="@@DENSITY@@" data-accent="@@ACCENT@@" aria-label="@@TITLE@@">
+    <header>
+      <span class="symbol @@TONE@@">@@ICON@@</span>
+      <h2>@@TITLE@@</h2>
+      @@BADGE@@
+    </header>
+    <section aria-label="关键信息">
+@@ROWS@@
+    </section>
+    @@PANELS@@
+    @@NOTE@@
+  </article>
+</div>
+<style>
+  #@@ID@@{container-type:inline-size;padding:clamp(5px,1.5%,12px)}
+  #@@ID@@ article{
+    --ink:light-dark(#182435,#f2f5fb);--sub:light-dark(#536477,#b9c7da);--line:light-dark(#e2e7ee,#3b434e);
+    --blue:light-dark(#315bc5,#a9c3ff);--blue-bg:light-dark(#ebf1ff,#24395a);
+    --green:light-dark(#07715c,#89e4cc);--green-bg:light-dark(#e2f6f0,#153f38);
+    --amber:light-dark(#975000,#ffc178);--warm:light-dark(#fff3dc,#46321b);--pad:18px;
+    font:400 14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:light-dark(#fff,#1d2128);border:1px solid var(--line);
+    border-radius:16px;padding:15px var(--pad);box-shadow:0 2px 8px light-dark(#20345609,#0002);
+  }
+  #@@ID@@ :is(header,.symbol,.tag,.eyebrow,.meta,footer){display:flex;align-items:center}
+  #@@ID@@ svg{width:15px;height:15px;flex-shrink:0}
+  #@@ID@@ header{gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}
+  #@@ID@@ h2{font:600 17px/1.4 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:var(--ink)}
+  #@@ID@@ .symbol{width:31px;height:31px;justify-content:center;background:var(--warm);color:var(--amber);border-radius:9px}
+  #@@ID@@ .symbol svg{width:17px;height:17px}
+  #@@ID@@ .hold{border-radius:16px;color:var(--amber);background:var(--warm);font-size:12px;padding:4px 10px;font-weight:500}
+  #@@ID@@ .pending{background:var(--warm);color:var(--amber)}
+  #@@ID@@ a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+  #@@ID@@ section{display:grid;gap:11px;padding:14px 0}
+  #@@ID@@ .task{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:start;gap:5px 12px;font-weight:500;line-height:24px}
+  #@@ID@@ .tag{font-size:12px;gap:5px;border-radius:6px;justify-content:center}
+  #@@ID@@ .proposed{color:var(--blue);background:var(--blue-bg)}
+  #@@ID@@ .existing{color:var(--green);background:var(--green-bg)}
+  #@@ID@@ .status{font-size:12px;color:var(--green);white-space:nowrap;margin-left:6px;display:inline-block}
+  #@@ID@@ .status:before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin:0 5px 2px 0}
+  #@@ID@@ .meta{grid-column:2;gap:3px 15px;flex-wrap:wrap;color:var(--sub);font:400 12px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  #@@ID@@ b{font-weight:600}
+  #@@ID@@ .meta b{color:var(--ink);font-weight:500}
+  #@@ID@@ .contrast{display:grid;grid-template-columns:1.1fr 1fr;gap:9px}
+  #@@ID@@ .contrast>div{padding:10px 13px;border-radius:10px}
+  #@@ID@@ .common{background:light-dark(#f3f6f9,#2a303a)}
+  #@@ID@@ .eyebrow{gap:5px;font-size:12px;font-weight:500;color:var(--sub);margin-bottom:3px}
+  #@@ID@@ .extra{background:var(--warm)}
+  #@@ID@@ .extra .eyebrow{color:var(--amber)}
+  #@@ID@@ footer{gap:7px;font-size:13px;margin-top:13px;align-items:flex-start}
+  #@@ID@@ footer svg{color:var(--blue);margin-top:2px}
+  #@@ID@@ footer b{color:var(--blue);margin-right:9px}
+  @container (max-width:500px){
+    #@@ID@@ article{--pad:12px;padding-block:12px}
+    #@@ID@@ .contrast{grid-template-columns:1fr;gap:6px}
+    #@@ID@@ .contrast>div{padding:8px 11px}
+    #@@ID@@ .task{grid-template-columns:74px 1fr;column-gap:8px}
+    #@@ID@@ .meta{grid-column:1/-1;gap:4px 10px}
+    #@@ID@@ header{gap:7px}
+    #@@ID@@ .hold{font-size:12px;padding:3px 6px}
+  }
+  @container (max-width:360px){
+    #@@ID@@ .hold{order:4;flex-basis:100%;text-align:center}
+    #@@ID@@ .task{display:flex;align-items:flex-start;flex-direction:column}
+    #@@ID@@ .tag{padding:0 7px}
+  }
+  #@@ID@@ article {overflow-wrap:anywhere}
+  #@@ID@@ article *{box-sizing:border-box}
+  #@@ID@@ .task>div {min-width:0}
+  #@@ID@@ .tag {text-align:center;padding-inline:4px}
+  #@@ID@@ .neutral {background:light-dark(#f3f6f9,#2a303a);color:var(--sub)}
+  #@@ID@@ .risk {background:light-dark(#fee9e7,#4b2a2a);color:light-dark(#ae332c,#ffb9b3)}
+  #@@ID@@ .contrast>div:only-child{grid-column:1/-1}
+  #@@ID@@ a {overflow-wrap:anywhere}
+  #@@ID@@ article[data-accent=teal]{--blue:light-dark(#046b73,#84dadd);--blue-bg:light-dark(#ddf5f5,#183e42)}
+  #@@ID@@ article[data-accent=purple]{--blue:light-dark(#6242ad,#cdb7ff);--blue-bg:light-dark(#f1ebff,#372953)}
+  #@@ID@@ article[data-density=compact]{padding-block:10px}
+  #@@ID@@ article[data-density=compact] section{gap:7px;padding-block:9px}
+  #@@ID@@ article[data-density=compact] .task{row-gap:1px;line-height:21px}
+  #@@ID@@ article[data-density=airy] section{gap:19px;padding-block:20px}
+  #@@ID@@ article[data-density=airy] .task{row-gap:8px}
+  #@@ID@@ i[data-lucide]:empty::before{content:"•";font-style:normal}
+</style>

@@ -1,0 +1,27 @@
+{
+  "kind": "权限",
+  "title": "示例 · 连接检查",
+  "tone": "amber",
+  "badge": "一项待授权",
+  "rows": [
+    {
+      "label": "已验证",
+      "color": "green",
+      "text": "任务、群聊和文档检索正常。",
+      "meta": []
+    },
+    {
+      "label": "缺权限",
+      "color": "amber",
+      "text": "读取项目排期表需要记录读取权限。",
+      "meta": [
+        "base:record:read"
+      ]
+    }
+  ],
+  "panels": [],
+  "note": {
+    "label": "下一步",
+    "text": "用户本人确认后重试同一查询。"
+  }
+}
